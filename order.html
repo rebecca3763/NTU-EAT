@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script>
+  (function(){
+    emailjs.init("prqA5WKF2d9OyeFju");
+  })();
+</script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NTU-EAT Catering - Order Online</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="brand">
+    <img src="assets/NTU-EAT LOGO.png" alt="NTU-EAT LOGO" class="logo">
+    <h1>NTU-EAT</h1>
+    <p class="tag">Fresh • Fast • Flavours</p>
+  </div>
+  <nav class="nav">
+    <a href="index.html">Home</a>
+    <a href="menu.html">Menu</a>
+    <a href="order.html" class="active">Place Order</a>
+    <a href="order_status.php">Order Status</a>
+    <a href="http://localhost:5173/" target="_blank">Smart Recommendations</a>
+    <a href="profile.php">Profile</a>
+    <a href="rider.php">Join as a Rider</a>
+    <a href="admin.php">Admin</a>
+  </nav>
+</header>
+
+<main class="container">
+  <h2>Confirm your order details</h2>
+
+  <div id="orderConfirmationModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:1000;justify-content:center;align-items:center;">
+  <div style="background:#fff;border-radius:16px;padding:40px;max-width:500px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.2);">
+    <h2 style="color:var(--teal);text-align:center;margin-bottom:24px;">🎉 Order Confirmed!</h2>
+    <div style="text-align:center;margin-bottom:24px;">
+      <p style="font-size:1.1em;margin-bottom:12px;">Your order has been placed successfully.</p>
+      <p style="font-size:0.95em;color:var(--muted);margin-bottom:20px;">Please save this Order ID for tracking:</p>
+      <div style="background:var(--bg);border:2px dashed var(--teal);border-radius:8px;padding:16px;margin-bottom:20px;">
+        <p style="font-size:0.85em;color:var(--muted);margin-bottom:4px;">Order ID</p>
+        <p id="generatedOrderID" style="font-size:1.8em;font-weight:700;color:var(--coral);letter-spacing:2px;"></p>
+      </div>
+      <div id="orderTrackingStages" style="margin:24px 0;"></div>
+    </div>
+
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      <button class="btn" id="copyOrderBtn" style="flex:1;min-width:120px;">Copy Order ID</button>
+      <button class="btn" id="trackOrderBtn" style="flex:1;min-width:120px;">Track Order</button>
+    </div>
+
+    <button id="closeOrderModalBtn" style="margin-top:16px;width:100%;padding:10px;background:transparent;border:1px solid var(--muted);border-radius:8px;cursor:pointer;">
+      Close
+    </button>
+  </div>
+</div>
+
+
+  <!-- Order Items Summary -->
+  <div id="order-items-section" style="display:none;max-width:900px;margin:32px auto;background:#fff;border-radius:16px;padding:32px;box-shadow:0 4px 16px rgba(0,0,0,0.1);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="color:var(--teal);margin:0;">📦 Your Order Items</h3>
+      <button onclick="clearCartDebug()" style="background:#e74c3c;color:white;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.85em;">🗑️ Clear Cart</button>
+    </div>
+    <div id="order-items-list"></div>
+    <div style="border-top:2px solid var(--teal);margin-top:20px;padding-top:20px;">
+      <div style="display:flex;justify-content:space-between;">
+        <span>Subtotal:</span>
+        <span id="order-subtotal" style="font-weight:600;">$0.00</span>
+      </div>
+      <div id="delivery-fee-row" style="display:none;margin:8px 0;">
+        <div style="display:flex;justify-content:space-between;color:var(--primary-orange);">
+          <span>Priority Delivery Fee:</span>
+          <span>$2.00</span>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:1.2em;font-weight:700;border-top:2px solid var(--primary-green);padding-top:12px;">
+        <span>Total Amount:</span>
+        <span id="order-total-amount" style="color:var(--coral);font-size:1.5em;">$0.00</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customer Details Form -->
+  <form id="orderForm" method="POST" action="process_order.php" style="display:flex;justify-content:center;margin-top:32px;flex-direction:column;align-items:center;">
+    <input type="hidden" name="cart_items" id="cart_items_input">
+    
+    <table class="menu-table" style="max-width:600px;width:100%;background:#fff;">
+      <tbody>
+        <tr>
+          <th>Email</th>
+          <td><input type="email" id="confirm_email" name="email" style="width:100%" required placeholder="your@email.com"></td>
+        </tr>
+        <tr>
+          <th>Address</th>
+          <td style="display:flex;gap:8px;align-items:center;">
+            <input type="text" id="confirm_address" name="address" required style="width:100%" placeholder="Enter your delivery address">
+            <button type="button" class="btn" onclick="getLocationForAddress()">Use My Location</button>
+          </td>
+        </tr>
+        <tr>
+          <th>Delivery Option</th>
+          <td>
+            <label><input type="radio" name="delivery_option" value="standard" checked onchange="updateTotalWithDelivery()"> Standard Delivery</label><br>
+            <label><input type="radio" name="delivery_option" value="priority" onchange="updateTotalWithDelivery()"> Priority Delivery <span style="color:var(--primary-orange);">*+$2.00</span></label>
+          </td>
+        </tr>
+        <tr>
+          <th>Payment Method</th>
+          <td>
+            <label><input type="radio" name="payment_method" value="cash" checked onchange="togglePaynow()"> Cash on Delivery</label><br>
+            <label><input type="radio" name="payment_method" value="paynow" onchange="togglePaynow()"> PayNow (QR Code)</label>
+            <div id="paynowBox" style="display:none;margin-top:10px;text-align:center;">
+              <img src="images/paymentqr.png" alt="PayNow QR" style="width:300px;height:300px;border:2px solid #ccc;border-radius:15px;object-fit:contain;">
+              <p style="color:var(--muted);font-size:1.2em;">Scan to pay</p>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <th>Notifications</th>
+          <td>
+            <label><input type="checkbox" id="notify_email" name="notify_email" value="1" checked> Email Notifications</label>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  
+    <div style="text-align:center;margin-top:24px;">
+      <button class="btn" type="submit">Confirm Order Details</button>
+    </div>
+  </form>
+
+  <!-- JS logic -->
+ <script>
+  //PayNow toggle
+  function togglePaynow() {
+    const paynowSelected = document.querySelector('input[name="payment_option"][value="paynow"]').checked;
+    document.getElementById('paynowBox').style.display = paynowSelected ? 'block' : 'none';
+  }
+
+  // Debug function to clear cart
+  function clearCartDebug() {
+    if (confirm('Are you sure you want to clear the cart? This will remove all items.')) {
+      localStorage.removeItem('ntu_cart');
+      localStorage.removeItem('ntu_cart_summary');
+      console.log('Cart cleared from localStorage');
+      location.reload();
+    }
+  }
+
+  //Geolocation
+  function getLocationForAddress() {
+    if (!navigator.geolocation) { alert('Geolocation not supported.'); return; }
+    navigator.geolocation.getCurrentPosition(function(position) {
+      const lat = position.coords.latitude, lon = position.coords.longitude;
+      fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`)
+        .then(r => r.json())
+        .then(d => { document.getElementById('confirm_address').value = d?.display_name || (lat + ', ' + lon); })
+        .catch(() => { document.getElementById('confirm_address').value = lat + ', ' + lon; });
+    }, () => alert('Unable to retrieve your location.'));
+  }
+
+  //Load cart
+  window.addEventListener('DOMContentLoaded', loadOrderItems);
+  function loadOrderItems() {
+    const cartData = localStorage.getItem('ntu_cart_summary');
+    console.log('Cart data from localStorage:', cartData);
+    const cart = JSON.parse(cartData || '{}');
+    console.log('Parsed cart:', cart);
+    const section = document.getElementById('order-items-section');
+    section.style.display = 'block';
+
+    if (!cart.items || cart.items.length === 0) {
+      section.innerHTML = `<div style="text-align:center;padding:40px;"><p>🛒 Your cart is empty</p><a href="menu.html" class="btn">Browse Menu</a></div>`;
+      return;
+    }
+
+    let html = '<table class="menu-table"><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Subtotal</th></tr></thead><tbody>';
+    cart.items.forEach(it => {
+      html += `<tr><td>${it.name}</td><td>${it.quantity}</td><td>$${it.price.toFixed(2)}</td><td>$${it.subtotal.toFixed(2)}</td></tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('order-items-list').innerHTML = html;
+
+    document.getElementById('order-subtotal').textContent = `$${(cart.total || 0).toFixed(2)}`;
+    updateTotalWithDelivery();
+    
+    // Populate hidden input with cart items for form submission
+    document.getElementById('cart_items_input').value = JSON.stringify(
+      (cart.items || []).map(i => ({ item_id: i.id, name: i.name, quantity: i.quantity }))
+    );
+  }
+
+  function updateTotalWithDelivery() {
+    const cart = JSON.parse(localStorage.getItem('ntu_cart_summary') || '{}');
+    const subtotal = Number(cart.total || 0);
+    const priority = document.querySelector('input[name="delivery_option"][value="priority"]').checked;
+    const fee = priority ? 2.00 : 0;
+    const total = subtotal + fee;
+    document.getElementById('order-total-amount').textContent = `$${total.toFixed(2)}`;
+    document.getElementById('delivery-fee-row').style.display = priority ? 'block' : 'none';
+  }
+
+  //Modal functions
+  function copyOrderID() {
+    const id = document.getElementById('generatedOrderID').textContent;
+    if (!id) return alert('No order ID found!');
+    navigator.clipboard.writeText(id)
+      .then(() => alert('Order ID copied!'))
+      .catch(() => alert('Copy failed. Please copy manually.'));
+  }
+
+  function goToTracking() {
+    const id = document.getElementById('generatedOrderID').textContent;
+    if (id) window.location.href = `status.html?order_id=${id}`;
+  }
+
+  function closeOrderModal() {
+    document.getElementById('orderConfirmationModal').style.display = 'none';
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('copyOrderBtn')?.addEventListener('click', copyOrderID);
+    document.getElementById('trackOrderBtn')?.addEventListener('click', goToTracking);
+    document.getElementById('closeOrderModalBtn')?.addEventListener('click', closeOrderModal);
+    
+    // Check if order was successful (redirected from process_order.php)
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('success') === '1' && urlParams.get('order_id')) {
+      const orderID = urlParams.get('order_id');
+      document.getElementById('generatedOrderID').textContent = `NTU-${orderID}`;
+      document.getElementById('orderConfirmationModal').style.display = 'flex';
+      
+      // Send email if requested
+      if (urlParams.get('email') === '1') {
+        sendOrderEmail(orderID);
+      }
+      
+      // Clear cart
+      localStorage.removeItem('ntu_cart');
+      localStorage.removeItem('ntu_cart_summary');
+      
+      // Clear URL parameters
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  });
+
+  // Send order confirmation email
+  async function sendOrderEmail(orderID) {
+    try {
+      const cart = JSON.parse(localStorage.getItem('ntu_cart_summary') || '{}');
+      if (!cart.items || cart.items.length === 0) return;
+      
+      const deliveryOption = document.querySelector('input[name="delivery_option"]:checked')?.value || 'standard';
+      const paymentMethod = document.querySelector('input[name="payment_method"]:checked')?.value || 'cash';
+      const email = document.getElementById('confirm_email')?.value || '';
+      
+      const deliveryFee = deliveryOption === 'priority' ? 2.00 : 0;
+      const finalTotal = (cart.total || 0) + deliveryFee;
+      
+      let itemsList = '';
+      cart.items.forEach(it => {
+        itemsList += `<li>${it.name} × ${it.quantity} — $${Number(it.subtotal).toFixed(2)}</li>`;
+      });
+      itemsList = `<ul style="margin:0;padding-left:16px;">${itemsList}</ul>`;
+      
+      const params = {
+        to_email: email,
+        customer_name: email.split('@')[0],
+        order_id: `NTU-${orderID}`,
+        delivery_address: document.getElementById('confirm_address')?.value || '',
+        delivery_option: deliveryOption === 'priority' ? 'Priority Delivery (+$2.00)' : 'Standard Delivery',
+        payment_method: paymentMethod === 'paynow' ? 'PayNow (QR Code)' : 'Cash on Delivery',
+        order_items: itemsList,
+        subtotal: `$${Number(cart.total).toFixed(2)}`,
+        delivery_fee: deliveryFee ? `$${deliveryFee.toFixed(2)}` : '$0.00',
+        order_total: `$${finalTotal.toFixed(2)}`,
+        tracking_url: `${window.location.origin}/order_status.php?order_id=NTU-${orderID}`
+      };
+      
+      await emailjs.send('service_7az1aba', 'template_lbu348i', params);
+      console.log('Order confirmation email sent');
+    } catch (err) {
+      console.error('Email failed:', err);
+    }
+  }
+
+  // NO FETCH/JSON - Form submission handled by browser
+
+</script>
+
+</main>
+
+<footer class="site-footer">
+  <p>&copy; NTU-EAT</p>
+</footer>
+</body>
+</html>
